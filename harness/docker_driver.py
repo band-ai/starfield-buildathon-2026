@@ -127,10 +127,11 @@ def logs(container: str, tail: int = 80) -> str:
 
 def wait_healthy(base_url: str, timeout: float = HEALTH_TIMEOUT,
                  container: str | None = None) -> float:
-    """Poll GET /health until it returns 200 {"status": "ok"}.
+    """Poll GET /health until it returns 200, whatever the body.
 
     Anything other than 200 before the deadline is fine and not an error, per the
-    spec. Fails loudly -- never hangs -- on a service that binds nothing.
+    spec. A track whose spec fixes the body checks it in its own suite. Fails loudly --
+    never hangs -- on a service that binds nothing.
     """
     deadline = time.monotonic() + timeout
     last = "no response"
@@ -141,20 +142,14 @@ def wait_healthy(base_url: str, timeout: float = HEALTH_TIMEOUT,
         try:
             resp = httpx.get(f"{base_url}/health", timeout=2.0)
             if resp.status_code == 200:
-                try:
-                    if resp.json().get("status") == "ok":
-                        return timeout - (deadline - time.monotonic())
-                    last = f"200 but body was {resp.text[:120]!r}"
-                except ValueError:
-                    last = f"200 but body was not JSON: {resp.text[:120]!r}"
-            else:
-                last = str(resp.status_code)
+                return timeout - (deadline - time.monotonic())
+            last = str(resp.status_code)
         except httpx.HTTPError as exc:
             last = type(exc).__name__
         time.sleep(0.25)
     detail = f"\n{logs(container)}" if container else ""
     raise DockerError(
-        f"service did not serve 200 {{'status':'ok'}} at {base_url}/health "
+        f"service did not serve 200 at {base_url}/health "
         f"within {timeout:.0f}s (last: {last}){detail}")
 
 

@@ -194,7 +194,7 @@ def wait_healthy_inside(base_url: str, network: str, container: str,
             ["docker", "run", "--rm", "--network", network, RUNNER_IMAGE,
              "python", "-c",
              f"import httpx,sys;r=httpx.get('{base_url}/health',timeout=2);"
-             "sys.exit(0 if r.status_code==200 and r.json().get('status')=='ok' else 1)"],
+             "sys.exit(0 if r.status_code==200 else 1)"],
             capture_output=True, text=True, check=False)
         if probe.returncode == 0:
             return
